@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFCtap - Configurar Tarjetas NFC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- QRCode.js for Generating QR Codes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#e6ffff',
+                            100: '#b3ffff',
+                            400: '#26e6e6',
+                            500: '#00d2d3',
+                            600: '#00a3a4',
+                            700: '#007576',
+                            dark: '#08090c',
+                            card: '#11141c',
+                            border: '#1f2433'
+                        },
+                        cyanBrand: '#00d2d3'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Custom CSS Overrides -->
+    <style>
+        .glass-panel {
+            background: rgba(17, 20, 28, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .glow-cyan {
+            box-shadow: 0 0 25px -5px rgba(0, 210, 211, 0.4);
+        }
+
+        /* Pulse glow for button */
+        @keyframes pulseGlowCyan {
+            0%, 100% { box-shadow: 0 0 15px rgba(0, 210, 211, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(0, 210, 211, 0.8); }
+        }
+
+        .btn-pulse {
+            animation: pulseGlowCyan 2s infinite;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #08090c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2433;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00d2d3;
+        }
+    </style>
+</head>
+<body class="bg-brand-dark text-slate-100 min-h-screen font-sans antialiased selection:bg-brand-500 selection:text-white flex flex-col">
+
+    <!-- Header Navigation -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('write')">
+                <div class="h-10 flex items-center">
+                    <svg viewBox="0 0 180 80" class="h-9 w-auto">
+                        <text x="5" y="58" font-family="'Inter', sans-serif" font-weight="900" font-size="52" fill="#ffffff" letter-spacing="-1">NFC</text>
+                        <text x="112" y="58" font-family="'Inter', sans-serif" font-weight="700" font-size="44" fill="#00d2d3">tap</text>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Device Compatibility Badge -->
+            <div id="nfc-status-badge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-slate-900/80 border-slate-800 text-slate-300">
+                <span class="w-2 h-2 rounded-full bg-slate-500" id="status-dot"></span>
+                <span id="status-text">Comprobando NFC...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Compatibility Alert Banner -->
+    <div id="compatibility-alert" class="hidden bg-amber-500/10 border-b border-amber-500/20 px-4 py-3 text-amber-300 text-xs sm:text-sm">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base flex-shrink-0"></i>
+                <span><strong>Aviso de compatibilidad:</strong> Web NFC para escribir dispositivos requiere <strong>Android con Chrome</strong>. Puedes usar el <strong>"Simulador"</strong> en iOS/iPhone para probar.</span>
+            </div>
+            <button onclick="document.getElementById('compatibility-alert').classList.add('hidden')" class="text-amber-400 hover:text-white p-1">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Application Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+
+        <!-- Tab Navigation Bar -->
+        <div class="grid grid-cols-3 gap-1 sm:gap-2 p-1.5 bg-slate-900/90 rounded-2xl border border-slate-800 max-w-xl mx-auto w-full">
+            <button id="tab-btn-write" onclick="switchTab('write')" class="tab-btn active flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-brand-500 text-slate-950 font-bold shadow-lg shadow-brand-500/20">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>Configurar Chip</span>
+            </button>
+            <button id="tab-btn-read" onclick="switchTab('read')" class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 transition-all duration-200">
+                <i class="fa-solid fa-expand"></i>
+                <span>Leer / Scan</span>
+            </button>
+            <button id="tab-btn-sim" onclick="switchTab('sim')" class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 transition-all duration-200">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                <span>Simulador</span>
+            </button>
+        </div>
+
+        <!-- SECTION 1: WRITE NFC -->
+        <section id="section-write" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Step 1: Template Selector Grid -->
+                <div class="glass-panel p-5 sm:p-6 rounded-3xl">
+                    <h2 class="text-sm uppercase tracking-wider text-brand-500 font-bold mb-4 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs">1</span>
+                        Selecciona la función para tu Chip NFC
+                    </h2>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3" id="templates-grid">
+                        <button onclick="selectTemplate('gmaps')" data-tpl="gmaps" class="tpl-card active p-3 sm:p-4 rounded-2xl border border-brand-500/50 bg-brand-500/10 hover:border-brand-500 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-star text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Reseña Google</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Google Maps reviews</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('instagram')" data-tpl="instagram" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-brands fa-instagram text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Instagram</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Perfil de Instagram</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('whatsapp')" data-tpl="whatsapp" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-brands fa-whatsapp text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">WhatsApp</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Chat directo con mensaje</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('tiktok')" data-tpl="tiktok" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-brand-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-brands fa-tiktok text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">TikTok</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Perfil de TikTok</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('menu')" data-tpl="menu" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-brand-500/20 text-brand-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-utensils text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Catálogo / Menú</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Menú Digital o PDF</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('vcard')" data-tpl="vcard" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-address-card text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Contacto vCard</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Guardar en agenda</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('wifi')" data-tpl="wifi" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-wifi text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Conexión Wi-Fi</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">Conectar sin clave</p>
+                            </div>
+                        </button>
+
+                        <button onclick="selectTemplate('url')" data-tpl="url" class="tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group">
+                            <div class="w-9 h-9 rounded-xl bg-slate-500/20 text-slate-300 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-link text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-xs sm:text-sm text-slate-100">Enlace Web</h3>
+                                <p class="text-[11px] text-slate-400 leading-tight">URL libre o sitio web</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Dynamic Form Fields -->
+                <div class="glass-panel p-5 sm:p-6 rounded-3xl">
+                    <h2 class="text-sm uppercase tracking-wider text-brand-500 font-bold mb-4 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs">2</span>
+                        Completa la información
+                    </h2>
+
+                    <form id="nfc-form" onsubmit="event.preventDefault();" class="space-y-4">
+                        <div id="dynamic-fields-container" class="space-y-4"></div>
+                        <div class="pt-2">
+                            <button id="btn-write-nfc" onclick="executeNfcWrite()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-brand-500 to-cyan-400 text-slate-950 font-black text-base shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-3 btn-pulse">
+                                <i class="fa-solid fa-wifi rotate-90 text-xl"></i>
+                                <span>GRABAR EN DISPOSITIVO NFC</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Summary -->
+            <div class="lg:col-span-5 flex flex-col gap-6 sticky top-24">
+                <div class="glass-panel p-6 rounded-3xl flex flex-col gap-4">
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                        <span class="text-xs uppercase tracking-wider font-bold text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders text-brand-500"></i> Resumen de Configuración
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-500/10 text-brand-500 border border-brand-500/20 uppercase tracking-wider">
+                            Listo para grabar
+                        </span>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+                            <div id="summary-icon-container" class="w-10 h-10 rounded-xl bg-brand-500/20 text-brand-500 border border-brand-500/30 flex items-center justify-center text-lg flex-shrink-0">
+                                <i class="fa-solid fa-star" id="summary-icon"></i>
+                            </div>
+                            <div class="overflow-hidden">
+                                <h4 id="summary-title" class="font-bold text-slate-100 text-xs sm:text-sm truncate">Reseña en Google Maps</h4>
+                                <p id="summary-value" class="text-[11px] text-brand-500 font-mono truncate mt-0.5">https://maps.google.com</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- SECTION 2: READ / SCAN NFC -->
+        <section id="section-read" class="hidden flex-col items-center justify-center max-w-2xl mx-auto w-full py-6">
+            <div class="glass-panel p-8 sm:p-10 rounded-3xl w-full text-center flex flex-col items-center gap-6">
+                <div class="relative flex items-center justify-center">
+                    <div class="w-32 h-32 rounded-full bg-brand-500/10 border border-brand-500/30 flex items-center justify-center animate-pulse absolute"></div>
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-brand-500 to-cyan-300 flex items-center justify-center text-slate-950 text-3xl shadow-xl shadow-brand-500/30 relative z-10 font-bold">
+                        <i class="fa-solid fa-wifi rotate-90"></i>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-xl font-bold text-white mb-2">Lectura de Dispositivos NFC</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+                        Acerca la tarjeta, sticker o llavero NFC a tu teléfono para leer la información guardada en el chip.
+                    </p>
+                </div>
+
+                <button id="btn-start-scan" onclick="executeNfcRead()" class="py-3.5 px-8 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-100 font-semibold border border-slate-700 transition-all flex items-center gap-3">
+                    <i class="fa-solid fa-expand text-brand-500"></i>
+                    <span>INICIAR LECTURA NFC</span>
+                </button>
+
+                <div id="scan-result-box" class="hidden w-full text-left bg-slate-900/90 border border-slate-800 rounded-2xl p-5 mt-2 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <span class="text-xs font-bold text-brand-500 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-400"></i> Chip NFC Detectado
+                        </span>
+                        <span id="scan-serial" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded">ID: --</span>
+                    </div>
+                    <div id="scan-records-container" class="space-y-2 text-xs font-mono text-slate-300"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: SIMULATOR -->
+        <section id="section-sim" class="hidden flex-col items-center max-w-3xl mx-auto w-full py-4">
+            <div class="glass-panel p-6 sm:p-8 rounded-3xl w-full flex flex-col items-center gap-6 text-center">
+                <div>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-brand-500 border border-brand-500/20 mb-2 inline-block">Modo Pruebas</span>
+                    <h2 class="text-xl font-bold text-white">Simulador de Toque NFC</h2>
+                </div>
+
+                <div class="relative w-full max-w-sm h-96 bg-black rounded-[40px] border-4 border-slate-800 p-4 flex flex-col justify-between shadow-2xl overflow-hidden">
+                    <div class="w-28 h-4 bg-slate-800 rounded-full mx-auto mb-2"></div>
+                    <div id="sim-phone-screen" class="flex-1 bg-slate-950 rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-4 transition-all border border-slate-900">
+                        <div class="w-16 h-16 rounded-2xl bg-brand-500/20 text-brand-500 flex items-center justify-center text-2xl border border-brand-500/30">
+                            <i class="fa-solid fa-wifi rotate-90 animate-bounce"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400">Esperando chip NFC...</p>
+                            <p class="text-sm font-bold text-slate-200 mt-1">Presiona el botón de prueba</p>
+                        </div>
+                    </div>
+                    <div id="sim-card-trigger" onclick="runSimulationTap()" class="w-full bg-gradient-to-r from-brand-500 to-cyan-400 rounded-xl p-3 text-slate-950 font-black text-xs cursor-pointer shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-microchip"></i>
+                            <span>Simular Lectura de Chip NFC</span>
+                        </div>
+                        <span class="text-[10px] bg-black/20 px-2 py-0.5 rounded-full font-bold">PROBAR</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-800/80 py-6 text-center text-xs text-slate-400 bg-slate-950/80">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-200">NFC<span class="text-brand-500">tap</span></span>
+                <span>— Sistema de Configuración para Chips NFC</span>
+            </div>
+            <p>© 2026 NFCtap. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 left-6 sm:left-auto sm:max-w-md z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toast-body" class="p-4 rounded-2xl shadow-2xl border bg-slate-950 text-white flex items-center gap-3 border-slate-800">
+            <div id="toast-icon" class="w-8 h-8 rounded-xl bg-brand-500/20 text-brand-500 flex items-center justify-center flex-shrink-0">
+                <i class="fa-solid fa-info"></i>
+            </div>
+            <div class="flex-1 text-xs sm:text-sm" id="toast-message">Notificación del sistema</div>
+        </div>
+    </div>
+
+    <!-- Script -->
+    <script>
+        let currentTemplate = 'gmaps';
+        const templates = {
+            gmaps: {
+                title: 'Reseña en Google Maps',
+                icon: 'fa-solid fa-star',
+                fields: [{ id: 'gmaps_url', label: 'Enlace de Google Maps Reviews', type: 'text', placeholder: 'https://g.page/r/example/review', default: 'https://maps.google.com' }],
+                getNfcData: () => document.getElementById('gmaps_url')?.value || 'https://maps.google.com',
+                recordType: 'url'
+            },
+            instagram: {
+                title: 'Perfil de Instagram',
+                icon: 'fa-brands fa-instagram',
+                fields: [{ id: 'insta_user', label: 'Usuario de Instagram (sin @)', type: 'text', placeholder: 'tu_negocio', default: 'nfctap' }],
+                getNfcData: () => {
+                    const user = document.getElementById('insta_user')?.value.replace('@', '').trim() || 'nfctap';
+                    return `https://instagram.com/${user}`;
+                },
+                recordType: 'url'
+            },
+            whatsapp: {
+                title: 'Chat de WhatsApp',
+                icon: 'fa-brands fa-whatsapp',
+                fields: [
+                    { id: 'wa_phone', label: 'Teléfono (código de país)', type: 'tel', placeholder: '584120000000', default: '584120000000' },
+                    { id: 'wa_msg', label: 'Mensaje predeterminado', type: 'text', placeholder: 'Hola, deseo información', default: '¡Hola! Quisiera más información.' }
+                ],
+                getNfcData: () => {
+                    const phone = document.getElementById('wa_phone')?.value.replace(/[^0-9]/g, '') || '584120000000';
+                    const msg = encodeURIComponent(document.getElementById('wa_msg')?.value || '');
+                    return `https://wa.me/${phone}${msg ? '?text=' + msg : ''}`;
+                },
+                recordType: 'url'
+            },
+            tiktok: {
+                title: 'Perfil de TikTok',
+                icon: 'fa-brands fa-tiktok',
+                fields: [{ id: 'tiktok_user', label: 'Usuario de TikTok', type: 'text', placeholder: 'tu_cuenta', default: 'nfctap' }],
+                getNfcData: () => {
+                    const user = document.getElementById('tiktok_user')?.value.replace('@', '').trim() || 'nfctap';
+                    return `https://tiktok.com/@${user}`;
+                },
+                recordType: 'url'
+            },
+            menu: {
+                title: 'Menú o Catálogo Digital',
+                icon: 'fa-solid fa-utensils',
+                fields: [{ id: 'menu_url', label: 'Enlace del Menú o PDF', type: 'url', placeholder: 'https://mi-menu.com', default: 'https://nfctap.com/menu' }],
+                getNfcData: () => document.getElementById('menu_url')?.value || 'https://nfctap.com/menu',
+                recordType: 'url'
+            },
+            vcard: {
+                title: 'Contacto vCard',
+                icon: 'fa-solid fa-address-card',
+                fields: [
+                    { id: 'vc_name', label: 'Nombre completo', type: 'text', placeholder: 'Soporte', default: 'NFCtap Soporte' },
+                    { id: 'vc_phone', label: 'Teléfono', type: 'tel', placeholder: '+584120000000', default: '+584120000000' },
+                    { id: 'vc_email', label: 'Correo', type: 'email', placeholder: 'hola@empresa.com', default: 'hola@nfctap.com' }
+                ],
+                getNfcData: () => {
+                    const name = document.getElementById('vc_name')?.value || 'NFCtap';
+                    const phone = document.getElementById('vc_phone')?.value || '';
+                    const email = document.getElementById('vc_email')?.value || '';
+                    return `BEGIN:VCARD\nVERSION:3.0\nN:${name}\nTEL:${phone}\nEMAIL:${email}\nEND:VCARD`;
+                },
+                recordType: 'mime'
+            },
+            wifi: {
+                title: 'Conexión Wi-Fi',
+                icon: 'fa-solid fa-wifi',
+                fields: [
+                    { id: 'wifi_ssid', label: 'Nombre de red (SSID)', type: 'text', placeholder: 'MiRed', default: 'NFCtap_Wi-Fi' },
+                    { id: 'wifi_pass', label: 'Contraseña', type: 'password', placeholder: '••••••••', default: '12345678' }
+                ],
+                getNfcData: () => {
+                    const ssid = document.getElementById('wifi_ssid')?.value || 'WiFi';
+                    const pass = document.getElementById('wifi_pass')?.value || '';
+                    return `WIFI:S:${ssid};T:WPA;P:${pass};;`;
+                },
+                recordType: 'text'
+            },
+            url: {
+                title: 'Enlace Web',
+                icon: 'fa-solid fa-link',
+                fields: [{ id: 'custom_url', label: 'URL de tu sitio web', type: 'url', placeholder: 'https://tusitio.com', default: 'https://nfctap.com' }],
+                getNfcData: () => document.getElementById('custom_url')?.value || 'https://nfctap.com',
+                recordType: 'url'
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkNfcSupport();
+            selectTemplate('gmaps');
+        });
+
+        function checkNfcSupport() {
+            const badge = document.getElementById('nfc-status-badge');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            const alert = document.getElementById('compatibility-alert');
+
+            if ('NDEFReader' in window) {
+                badge.classList.remove('hidden');
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400';
+                text.textContent = 'Web NFC Soportado';
+            } else {
+                badge.classList.remove('hidden');
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                text.textContent = 'Modo Simulación';
+                alert.classList.remove('hidden');
+            }
+        }
+
+        function switchTab(tabName) {
+            ['write', 'read', 'sim'].forEach(t => {
+                const sec = document.getElementById(`section-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    sec.classList.remove('hidden');
+                    if (t === 'read' || t === 'sim') sec.classList.add('flex');
+                    btn.classList.add('bg-brand-500', 'text-slate-950', 'font-bold', 'shadow-lg', 'shadow-brand-500/20');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    sec.classList.add('hidden');
+                    sec.classList.remove('flex');
+                    btn.classList.remove('bg-brand-500', 'text-slate-950', 'font-bold', 'shadow-lg', 'shadow-brand-500/20');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+        }
+
+        function selectTemplate(tplKey) {
+            currentTemplate = tplKey;
+            const tpl = templates[tplKey];
+
+            document.querySelectorAll('.tpl-card').forEach(card => {
+                card.className = card.dataset.tpl === tplKey 
+                    ? 'tpl-card active p-3 sm:p-4 rounded-2xl border border-brand-500/50 bg-brand-500/10 hover:border-brand-500 transition-all text-left flex flex-col gap-2 group'
+                    : 'tpl-card p-3 sm:p-4 rounded-2xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-all text-left flex flex-col gap-2 group';
+            });
+
+            const container = document.getElementById('dynamic-fields-container');
+            container.innerHTML = tpl.fields.map(field => `
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">${field.label}</label>
+                    <input type="${field.type}" id="${field.id}" value="${field.default}" placeholder="${field.placeholder}" 
+                           oninput="updateCardPreview()" 
+                           class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 rounded-xl px-4 py-3 text-sm text-white transition-all outline-none">
+                </div>
+            `).join('');
+
+            updateCardPreview();
+        }
+
+        function updateCardPreview() {
+            const tpl = templates[currentTemplate];
+            document.getElementById('summary-title').textContent = tpl.title;
+            document.getElementById('summary-value').textContent = tpl.getNfcData();
+            document.getElementById('summary-icon').className = tpl.icon;
+        }
+
+        async function executeNfcWrite() {
+            const tpl = templates[currentTemplate];
+            const nfcData = tpl.getNfcData();
+
+            if (!nfcData) {
+                showToast('Por favor completa los campos.', 'error');
+                return;
+            }
+
+            if ('NDEFReader' in window) {
+                try {
+                    showToast('Acerca el dispositivo NFC...', 'info');
+                    const ndef = new NDEFReader();
+                    let recordObj = { recordType: "url", data: nfcData };
+
+                    if (tpl.recordType === 'mime') {
+                        recordObj = { recordType: "mime", mediaType: "text/vcard", data: nfcData };
+                    } else if (tpl.recordType === 'text') {
+                        recordObj = { recordType: "text", data: nfcData };
+                    }
+
+                    await ndef.write({ records: [recordObj] });
+                    showToast('¡Chip NFC grabado con éxito! 🎉', 'success');
+                } catch (error) {
+                    showToast('Error de escritura: ' + (error.message || 'Cancelado'), 'error');
+                }
+            } else {
+                showToast('Abriendo el Simulador...', 'info');
+                setTimeout(() => switchTab('sim'), 1200);
+            }
+        }
+
+        async function executeNfcRead() {
+            if ('NDEFReader' in window) {
+                try {
+                    showToast('Esperando lectura de chip NFC...', 'info');
+                    const ndef = new NDEFReader();
+                    await ndef.scan();
+
+                    ndef.addEventListener("reading", ({ message, serialNumber }) => {
+                        showToast("¡Chip NFC leído correctamente!", "success");
+                        document.getElementById('scan-result-box').classList.remove('hidden');
+                        document.getElementById('scan-serial').textContent = `ID: ${serialNumber || 'Desconocido'}`;
+
+                        const container = document.getElementById('scan-records-container');
+                        container.innerHTML = '';
+                        for (const record of message.records) {
+                            const decoder = new TextDecoder(record.encoding || 'utf-8');
+                            container.innerHTML += `
+                                <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex flex-col gap-1">
+                                    <span class="text-[10px] text-brand-500 uppercase font-bold">${record.recordType} (${record.mediaType || 'standard'})</span>
+                                    <span class="break-all text-slate-200">${record.data ? decoder.decode(record.data) : 'Sin datos'}</span>
+                                </div>
+                            `;
+                        }
+                    });
+                } catch (error) {
+                    showToast('Error al escanear: ' + error.message, 'error');
+                }
+            } else {
+                showToast('Lectura NFC requiere Android con Chrome.', 'error');
+            }
+        }
+
+        function runSimulationTap() {
+            const screen = document.getElementById('sim-phone-screen');
+            const tpl = templates[currentTemplate];
+            const dataVal = tpl.getNfcData();
+
+            screen.innerHTML = `
+                <div class="w-12 h-12 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xl animate-bounce">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-mono text-brand-500 uppercase font-bold">Chip Detectado</span>
+                    <h4 class="text-sm font-bold text-white mt-0.5">${tpl.title}</h4>
+                    <p class="text-xs text-slate-400 font-mono mt-1 break-all">${dataVal}</p>
+                </div>
+            `;
+            showToast('¡Lectura simulada con éxito!', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            const icon = document.getElementById('toast-icon');
+
+            if (type === 'success') {
+                icon.className = 'w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0';
+                icon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+            } else if (type === 'error') {
+                icon.className = 'w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center flex-shrink-0';
+                icon.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+            } else {
+                icon.className = 'w-8 h-8 rounded-xl bg-brand-500/20 text-brand-500 flex items-center justify-center flex-shrink-0';
+                icon.innerHTML = '<i class="fa-solid fa-info"></i>';
+            }
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
